@@ -99,43 +99,37 @@ export LLM_ENDPOINT
 # When LLM is not configured and graph_extractor is auto/gliner_demo,
 # set GRAPH_EXTRACTOR=gliner_demo so cognee uses the local GLiNER2 model
 # for entity + relation extraction (no LLM API calls).
-GRAPH_EXTRACTOR="${GRAPH_EXTRACTOR:-auto}"
-# v0.4.1: GLINER_AUTO_INSTALL=false prevents cognee from trying to pip-install
-# gliner2/torch at runtime (the Dockerfile installs them at build time).
-# Without this, the first cognify() call blocks on a runtime install that
-# fails in the addon's read-only filesystem, leaving the pipeline stuck
-# in DATASET_PROCESSING_STARTED forever.
+# v0.4.3: normalise case ("Llm" from the HA UI used to hit the *) branch).
+GRAPH_EXTRACTOR="$(echo "${GRAPH_EXTRACTOR:-auto}" | tr '[:upper:]' '[:lower:]')"
+# GLINER_AUTO_INSTALL=false stops cognee from pip-installing gliner2/torch at
+# runtime. v0.4.3 removed both from the image (see CHANGELOG), so the GLiNER
+# extractor is unavailable; keep this off so a stray run can't block on pip.
 export GLINER_AUTO_INSTALL="${GLINER_AUTO_INSTALL:-false}"
 
 case "${GRAPH_EXTRACTOR}" in
     gliner_demo)
-        export GRAPH_EXTRACTOR="gliner_demo"
-        echo "[run.sh] graph extractor: GLiNER2 (forced, no LLM)"
+        echo "[run.sh] FATAL: graph_extractor=gliner_demo but GLiNER2/torch are not in this image (removed in v0.4.3). Use 'llm' or 'auto'." >&2
+        exit 1
         ;;
     llm)
         if [ -z "${LLM_API_KEY:-}" ]; then
             echo "[run.sh] FATAL: graph_extractor=llm but LLM_API_KEY is empty" >&2
             exit 1
         fi
-        unset GRAPH_EXTRACTOR
+        export GRAPH_EXTRACTOR="llm"
         echo "[run.sh] graph extractor: LLM (forced)"
         ;;
     auto|"")
+        unset GRAPH_EXTRACTOR
         if [ -z "${LLM_API_KEY:-}" ]; then
-            export GRAPH_EXTRACTOR="gliner_demo"
-            echo "[run.sh] graph extractor: GLiNER2 (LLM not configured, auto-fallback)"
+            echo "[run.sh] WARN: graph_extractor=auto without LLM_API_KEY - cognee would pick GLiNER2, which is not installed; cognify will fail until a key is set" >&2
         else
-            unset GRAPH_EXTRACTOR
             echo "[run.sh] graph extractor: auto (LLM configured)"
         fi
         ;;
     *)
         echo "[run.sh] WARN: unknown graph_extractor='${GRAPH_EXTRACTOR}', defaulting to auto" >&2
-        if [ -z "${LLM_API_KEY:-}" ]; then
-            export GRAPH_EXTRACTOR="gliner_demo"
-        else
-            unset GRAPH_EXTRACTOR
-        fi
+        unset GRAPH_EXTRACTOR
         ;;
 esac
 
@@ -158,6 +152,21 @@ mkdir -p "${SYSTEM_ROOT_DIRECTORY}" "${DATA_ROOT_DIRECTORY}" "${CACHE_ROOT_DIREC
 
 # ---- Launch ----
 PY="$(command -v python || command -v python3)"
+
+# v0.4.3: Ladybug WAL guard. A damaged graph WAL crashes the native library
+# (segfault / std::bad_alloc), which cognee's own "wal" RuntimeError handler does
+# not catch -> startup loop. Probe in a subprocess (a crash can't take run.sh
+# down); on failure move the WAL aside so the main file opens. Uncommitted writes
+# of the previous session are lost; the .bad-* copy is kept.
+GRAPH="${SYSTEM_ROOT_DIRECTORY}/databases/cognee_graph_ladybug"
+if [ -f "${GRAPH}.wal" ] && [ -s "${GRAPH}" ]; then
+  if ! "${PY}" -c 'import sys, ladybug; db = ladybug.Database(sys.argv[1], buffer_pool_size=256<<20, max_num_threads=1, max_db_size=1<<34); ladybug.Connection(db).execute("RETURN 1")' "${GRAPH}" >/dev/null 2>&1; then
+    BAD="${GRAPH}.wal.bad-$(date +%Y%m%d-%H%M%S)"
+    mv "${GRAPH}.wal" "${BAD}" && echo "[run.sh] WAL guard: graph failed to open with its WAL; moved WAL to ${BAD}" >&2
+  else
+    echo "[run.sh] WAL guard: graph opens fine"
+  fi
+fi
 echo "[run.sh] effective endpoints: LLM_ENDPOINT=${LLM_ENDPOINT:-<unset>} EMBEDDING_ENDPOINT=${EMBEDDING_ENDPOINT:-<unset>}"
 echo "[run.sh] auth bypass: ENABLE_BACKEND_ACCESS_CONTROL=${ENABLE_BACKEND_ACCESS_CONTROL} REQUIRE_AUTHENTICATION=${REQUIRE_AUTHENTICATION}"
 echo "[run.sh] mcp: ENABLE_MCP=${ENABLE_MCP}"

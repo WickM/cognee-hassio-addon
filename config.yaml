@@ -1,5 +1,5 @@
 name: Cognee
-version: "0.4.2"
+version: "0.4.3"
 slug: cognee
 description: Cognee graph memory + retrieval API (sidecar to OpenClaw / any agent)
 url: https://github.com/WickM/cognee-hassio-addon
@@ -16,7 +16,7 @@ backup_exclude:
   - "**/logs"
   - "**/cache"
 schema:
-  # API keys — optional when graph_extractor=gliner (no LLM needed)
+  # API keys — llm_api_key is required (GLiNER2 fallback removed in v0.4.3)
   llm_api_key: password?
   embedding_api_key: password?
 
@@ -26,9 +26,8 @@ schema:
   llm_base_url: str?
 
   # Graph extractor — controls entity/relation extraction backend
-  # - auto: use LLM if configured, else fall back to GLiNER2
-  # - gliner_demo: force GLiNER2 (no LLM needed for extraction)
-  # - llm: force LLM-based extraction (fails if LLM not configured)
+  # - auto / llm: LLM-based extraction (case-insensitive)
+  # - gliner_demo: NOT available since v0.4.3 (GLiNER2/torch removed) -> startup error
   graph_extractor: str?
   # v0.4.1: GLINER_AUTO_INSTALL — when false, cognee will NOT try to
   # pip-install gliner2/torch at runtime (they're pre-installed in the
