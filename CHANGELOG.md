@@ -5,6 +5,27 @@ All notable changes to this add-on are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-25
+
+### Removed — GLiNER2 + torch from the image
+Extraction runs via LLM (`graph_extractor=llm`). Dropping `gliner2[local]`,
+`sentencepiece`, `protobuf` pin and PyPI `torch` (default wheel pulls CUDA libs)
+shrinks the image and removes resolver conflicts against Cognee 1.6.19.
+`graph_extractor=gliner_demo` now aborts startup with a clear message.
+Restore instructions are in the Dockerfile comment; history has the old block.
+
+### Fixed — `graph_extractor` is case-insensitive
+`Llm` from the HA UI fell into the unknown-value branch (accidentally auto);
+`llm` also only unset the variable. Now lower-cased, and `llm` exports
+`GRAPH_EXTRACTOR=llm`.
+
+### Added — Ladybug WAL guard
+Cognee 1.6.19 pins Ladybug 0.22.3 (storage v49; the 0.19.0 file, v43, is
+upgraded in place on first write and cannot be read by 0.19 afterwards - back up
+cold before updating). A damaged `cognee_graph_ladybug.wal` crashes the native
+lib (segfault / bad_alloc), which Cognee's own handler does not catch. `run.sh`
+probes the graph in a subprocess and moves a bad WAL to `*.wal.bad-<ts>`.
+
 ## [0.5.0] - 2026-12-25
 
 ### Changed — Cognee 1.6.1 → 1.6.19

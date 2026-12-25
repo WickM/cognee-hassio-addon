@@ -117,7 +117,7 @@ LLM_INSTRUCTOR_MODE="$(_bashio_config 'llm_instructor_mode' '')"
 # - auto: use LLM if configured, else fall back to GLiNER2
 # - gliner_demo: force GLiNER2 (no LLM needed for extraction)
 # - llm: force LLM-based extraction (fails if LLM not configured)
-GRAPH_EXTRACTOR="$(_bashio_config 'graph_extractor' 'auto')"
+GRAPH_EXTRACTOR="$(_bashio_config 'graph_extractor' 'auto' | tr '[:upper:]' '[:lower:]')"
 COGNEE_PORT="$(_bashio_config 'cognee_port' '8000')"
 AGENT_MODE="$(_bashio_config 'agent_mode' 'true')"
 LOG_LEVEL="$(_bashio_config 'log_level' 'INFO')"
