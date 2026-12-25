@@ -158,6 +158,33 @@ mkdir -p "${SYSTEM_ROOT_DIRECTORY}" "${DATA_ROOT_DIRECTORY}" "${CACHE_ROOT_DIREC
 
 # ---- Launch ----
 PY="$(command -v python || command -v python3)"
+
+# v0.5.0: pre-migration guard for Cognee >=1.6.6 (alembic b7e4c2a9d6f1).
+# Pre-#4518 SQLite tables declare id as UUID (NUMERIC affinity): a hex UUID
+# like "1234e567..." was stored as REAL (here: inf). SQLAlchemy then fails
+# with "'float' object has no attribute 'replace'" and the migration aborts
+# startup (why v0.3.4 / 1.6.6 was rolled back). Upstream fix is PR #6817,
+# still open on 1.6.19. pipeline_runs rows are run history only; drop the
+# unreadable ones (value is unrecoverable anyway). Other tables: log only.
+DB="${SYSTEM_ROOT_DIRECTORY}/databases/cognee_db"
+if [ -f "${DB}" ]; then
+  "${PY}" - "${DB}" <<'PYEOF' || echo "[run.sh] WARN: uuid guard failed, continuing"
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+tabs = [r[0] for r in c.execute("select name from sqlite_master where type='table'")]
+for t in tabs:
+    for col in [r[1] for r in c.execute(f'pragma table_info("{t}")') if str(r[2]).upper() == "UUID"]:
+        n = c.execute(f'select count(*) from "{t}" where typeof("{col}") in ("real","integer")').fetchone()[0]
+        if not n:
+            continue
+        if t == "pipeline_runs" and col == "id":
+            c.execute(f'delete from "{t}" where typeof("{col}") in ("real","integer")')
+            print(f"[run.sh] uuid guard: deleted {n} unreadable pipeline_runs row(s)")
+        else:
+            print(f"[run.sh] uuid guard: WARN {n} numeric UUID(s) in {t}.{col} (not touched)")
+c.commit()
+PYEOF
+fi
 echo "[run.sh] effective endpoints: LLM_ENDPOINT=${LLM_ENDPOINT:-<unset>} EMBEDDING_ENDPOINT=${EMBEDDING_ENDPOINT:-<unset>}"
 echo "[run.sh] auth bypass: ENABLE_BACKEND_ACCESS_CONTROL=${ENABLE_BACKEND_ACCESS_CONTROL} REQUIRE_AUTHENTICATION=${REQUIRE_AUTHENTICATION}"
 echo "[run.sh] mcp: ENABLE_MCP=${ENABLE_MCP}"

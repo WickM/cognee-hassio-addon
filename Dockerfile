@@ -56,7 +56,10 @@ ARG TEMPIO_VERSION="2024.11.2"
 #   'float' object has no attribute 'replace' in
 #   cognee/alembic/versions/b7e4c2a9d6f1_drop_run_info_data.py rows_with_data_key.
 #   This is a Cognee upstream bug, not an addon bug. 1.6.1 is confirmed working.
-ARG COGNEE_VERSION="1.6.1"
+# v0.5.0: 1.6.1 -> 1.6.19. The 1.6.6 failure is a corrupted REAL id in
+#   pipeline_runs (pre-#4518 UUID affinity), not a broken migration; run.sh now
+#   removes such rows before startup. Upstream root fix: PR #6817 (open).
+ARG COGNEE_VERSION="1.6.19"
 
 RUN \
     apt-get update && apt-get install -y --no-install-recommends \

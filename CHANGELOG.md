@@ -5,6 +5,20 @@ All notable changes to this add-on are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-25
+
+### Changed — Cognee 1.6.1 → 1.6.19
+
+Memory/batch fixes since 1.6.1 (1.6.4 vector columns not loaded, 1.6.9/1.6.13
+bounded embedding/pending batches, 1.6.19 frees finished batch facts).
+Contains schema changes (e.g. session-id unification in 1.6.12) — back up
+`/share/cognee` before updating; rollback = reinstall 0.4.2 + restore backup.
+
+### Fixed — startup abort in migration b7e4c2a9d6f1 (cause of the 0.3.4 rollback)
+
+`run.sh` deletes `pipeline_runs` rows whose UUID id SQLite stored as REAL
+before Cognee runs its migrations. Other affected tables are only logged.
+
 ## [0.4.2] - 2026-11-22
 
 ### Fixed — MCP SSE endpoint rejected every non-loopback Host header (421)
