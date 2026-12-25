@@ -40,6 +40,12 @@ Contains schema changes (e.g. session-id unification in 1.6.12) — back up
 `run.sh` deletes `pipeline_runs` rows whose UUID id SQLite stored as REAL
 before Cognee runs its migrations. Other affected tables are only logged.
 
+## [0.4.3] - 2026-12-25
+
+Released from `main` on Cognee 1.6.1: GLiNER2/torch removal, case-insensitive
+`graph_extractor`, Ladybug WAL guard (same changes as 0.5.1 below, without the
+Cognee bump).
+
 ## [0.4.2] - 2026-11-22
 
 ### Fixed — MCP SSE endpoint rejected every non-loopback Host header (421)
